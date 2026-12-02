@@ -465,7 +465,7 @@ export const register: Register = on => {
           lines.push(<Text key="n" dimColor wrap="truncate-end">{`${t.now}${w.doing}`}</Text>)
         }
       } else {
-        if (w.steps && w.steps.total) {
+        if (w.steps && w.steps.total && (w.phase === 'implement' || w.phase === 'work')) {
           const [filled, empty] = bar(w.steps.done, w.steps.total)
           lines.push(
             <Text key="s" wrap="truncate-end">
