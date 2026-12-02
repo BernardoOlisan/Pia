@@ -9,6 +9,7 @@ entry also says what the agent is doing now, so "## Now" never goes stale.
 """
 import argparse
 import datetime
+import json
 import os
 import subprocess
 import sys
@@ -28,6 +29,15 @@ def section_bounds(lines, title):
                     break
             return i + 1, end
     return None
+
+
+def read_state(folder):
+    try:
+        with open(os.path.join(folder, "state.json"), encoding="utf-8") as f:
+            data = json.load(f)
+            return data if isinstance(data, dict) else {}
+    except (OSError, ValueError):
+        return {}
 
 
 def main():
@@ -54,6 +64,19 @@ def main():
         bounds = section_bounds(lines, "Now")
     start, end = bounds
     body = lines[start:end]
+    # The lead's log takes phase and round from state.json on every entry, so "## Now" can't lag behind
+    # the work; a new round also clears the previous round's Next and Blockers unless they are given.
+    if os.path.basename(args.file) == "log.md":
+        state = read_state(os.path.dirname(os.path.abspath(args.file)))
+        if args.phase is None and state.get("phase"):
+            args.phase = state["phase"]
+        if args.round is None and state.get("round") is not None:
+            args.round = str(state["round"])
+        old_round = next((l.split(":**", 1)[1].strip() for l in body if l.startswith("- **Round:**")), None)
+        if args.round is not None and old_round is not None and old_round != str(args.round):
+            for key in ("next", "blockers"):
+                if getattr(args, key) is None:
+                    setattr(args, key, "—")
     updates = [(label, getattr(args, key)) for key, label in NOW_FIELDS if getattr(args, key) is not None]
     updates.append(("Updated", stamp))
     for label, value in updates:

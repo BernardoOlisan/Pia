@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Notification hook: when Claude Code waits on a permission prompt or a question in a PIA lead session
-# that is in the loop, tell the human with the owl. Other sessions are left to Claude Code's own alerts.
+# (any mode), tell the human with the owl. Other sessions are left to Claude Code's own alerts.
 set -u
 input="$(cat)"
 here="$(cd "$(dirname "$0")" && pwd)"

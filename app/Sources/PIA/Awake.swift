@@ -262,8 +262,9 @@ final class Daemon {
         lastJoinAttempt = Date()
         AwakeLog.write("offline for \(Int(Date().timeIntervalSince(since))) s → joining hotspot \(config.ssid)")
         DispatchQueue.global(qos: .utility).async {
-            let ok = Hotspot.join()
-            AwakeLog.write(ok ? "hotspot joined" : "hotspot join failed")
+            let result = Hotspot.join()
+            // The message names the Wi-Fi device and carries networksetup's own output; never the password.
+            AwakeLog.write(result.ok ? "hotspot joined: \(result.message)" : "hotspot join failed: \(result.message)")
         }
     }
 

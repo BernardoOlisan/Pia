@@ -1,5 +1,5 @@
 {
-  "description": "PIA: name lead sessions after their work, restore where the work stands after compaction (PIA sessions only), stop keep-awake when the lead's session ends, notify the human (in-the-loop PIA sessions only) when Claude Code waits on them, and dictation (/pia:transcribe[ follow] and ⌥Space / ⌥⇧Space) without going through Claude",
+  "description": "PIA: name lead sessions after their work, restore where the work stands after compaction (PIA sessions only), stop keep-awake when the lead's session ends, notify the human (in any mode) when Claude Code waits on them, refuse a prompt that carries an API key or private key (keep it in 1Password and use op:// with op run), and dictation (/pia:transcribe[ follow] and ⌥Space / ⌥⇧Space) without going through Claude",
   "modules": [
     "./register.tsx"
   ],
@@ -71,6 +71,10 @@
           {
             "type": "command",
             "command": "bash \"${CLAUDE_PLUGIN_ROOT}/scripts/session-title.sh\""
+          },
+          {
+            "type": "command",
+            "command": "python3 \"${CLAUDE_PLUGIN_ROOT}/scripts/secret-guard.py\""
           }
         ]
       }

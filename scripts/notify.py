@@ -1,12 +1,13 @@
 #!/usr/bin/env python3
-"""Tell the human, with a macOS notification, when a work needs them — only while they are in the loop.
+"""Tell the human, with a macOS notification, when a work needs them or is ready for them — in every mode.
 
     notify.py <work folder> <kind> "<what happened>"
     notify.py --from-log <log file> "<entry text>" [--phase <phase>]     (log.py calls this)
 
-Kinds: ready (decision map finished), done (a build or a round finished), stalled (an agent stopped
-moving), permission (Claude Code or the lead needs an answer). A work running out-of-the-loop never
-notifies: the human said they are away.
+Kinds: ready (decision map finished), done (a build or a round finished), installed (the round is on
+the devices, ready to test), question (an item waits on the human), paused (everyone stopped), stalled
+(an agent stopped moving), permission (Claude Code or the lead needs an answer). The mode only decides
+whether PIA stops to ask; it never decides whether PIA tells the human.
 
 Notifications run in the background and never fail the caller.
 """
@@ -28,6 +29,9 @@ TEXT = {
         "question": "Tengo una pregunta",
         "ready_body": "Te espera para que lo revises.",
         "done_body": "Lista para que pruebes.",
+        "installed": "Ronda {round} lista para probar",
+        "decision": "Necesito tu decisión",
+        "paused": "Todo en pausa",
     },
     "en": {
         "ready": "Your decision map is ready",
@@ -38,6 +42,9 @@ TEXT = {
         "question": "I have a question",
         "ready_body": "It's waiting for your review.",
         "done_body": "Ready for you to test.",
+        "installed": "Round {round} ready to test",
+        "decision": "I need your decision",
+        "paused": "Everything paused",
     },
 }
 
@@ -74,8 +81,10 @@ def clean(text, limit=160):
 
 def send(work, kind, title, body):
     s = state(work)
-    if not s or s.get("mode") != "in-the-loop":
+    if not s:
         return False
+    # The app knows the kinds ready, done, stalled and permission (their sound); the rest map onto them.
+    kind = {"installed": "done", "question": "permission", "paused": "done"}.get(kind, kind)
     binary = app()
     if not binary:
         subprocess.Popen(["bash", os.path.join(HERE, "pia-app.sh"), "build"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
@@ -115,6 +124,8 @@ def from_log(log, text, phase):
     elif upper.startswith("FIXES DONE") or re.match(r"^ROUND \d+ DONE", upper):
         r = s.get("round", "")
         send(work, "done", t["done_round"].format(round=r), first.split(":", 1)[-1] if ":" in first else t["done_body"])
+    elif upper.startswith("PAUSED"):
+        send(work, "paused", t["paused"], first.split(":", 1)[-1] if ":" in first else first)
     elif upper.startswith("STALLED"):
         send(work, "stalled", t["stalled"], first.split(":", 1)[-1] if ":" in first else first)
     elif upper.startswith("ASKED"):
@@ -129,7 +140,9 @@ def main(argv):
         elif len(argv) == 4:
             work, kind, body = argv[1:]
             t = TEXT[language()]
-            title = {"ready": t["ready"], "done": t["done_body"], "stalled": t["stalled"], "permission": t["permission"]}.get(kind, "PIA")
+            r = (state(work) or {}).get("round", "")
+            title = {"ready": t["ready"], "done": t["done_body"], "stalled": t["stalled"], "permission": t["permission"],
+                     "question": t["decision"], "installed": t["installed"].format(round=r), "paused": t["paused"]}.get(kind, "PIA")
             send(work, kind, title, body)
         else:
             print(__doc__, file=sys.stderr)

@@ -7,7 +7,8 @@ A project has two kinds of work:
 
     works.py root [dir]                 the project root for a folder (git top level, else the folder)
     works.py disposable-home [root]     where this project's disposable works live
-    works.py list [root]                one JSON object per work: dir, id, kind, title, phase, round, mode, lead_session
+    works.py list [root]                one JSON object per work: dir, id, kind, title, phase, round, mode, lead_session,
+                                        and for repo works branch and worktree (works open in other worktrees of the repo too)
     works.py lead <session id> [root]   the works this session leads that are not done, same format
     works.py next-id <slug> [root] [--disposable]   the folder a new work should get, e.g. .../003-export-pdf
     works.py resume <session id> [root] what a lead (or its teammates) needs after a compaction
@@ -17,6 +18,8 @@ import os
 import re
 import subprocess
 import sys
+
+import ids
 
 HOME = os.environ.get("PIA_HOME") or os.path.join(os.path.expanduser("~"), ".pia")
 
@@ -75,7 +78,53 @@ def describe(d, kind):
         "lead_session": state.get("lead_session", ""),
         "now": now_fields(os.path.join(d, "log.md")),
         "agents": agent_logs(d),
+        "paused": state.get("paused") or "",
+        "talk": state.get("talk", ""),
+        "ledger": ledger(d),
+        "steps": steps(d),
     }
+
+
+def ledger(d):
+    """The current round's list, summarised (round.py), or None."""
+    if not os.path.isfile(os.path.join(d, "round.json")):
+        return None
+    try:
+        import importlib.util
+        spec = importlib.util.spec_from_file_location("pia_round", os.path.join(os.path.dirname(os.path.abspath(__file__)), "round.py"))
+        mod = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(mod)
+        return mod.summary(d)
+    except Exception:
+        return None
+
+
+def steps(d):
+    """Checked and total lines of `## Steps` in the newest implementer log, while the work is being built."""
+    logs = os.path.join(d, "logs")
+    try:
+        names = [n for n in os.listdir(logs) if n.startswith("implementer-") and n.endswith(".md")]
+    except OSError:
+        return None
+    if not names:
+        return None
+    newest = max(names, key=lambda n: os.path.getmtime(os.path.join(logs, n)))
+    done = total = 0
+    on = False
+    try:
+        with open(os.path.join(logs, newest), encoding="utf-8") as f:
+            for line in f:
+                if line.startswith("## "):
+                    on = line.strip() == "## Steps"
+                    continue
+                if on:
+                    m = re.match(r"^\s*- \[( |x|X)\]", line)
+                    if m:
+                        total += 1
+                        done += m.group(1) != " "
+    except OSError:
+        return None
+    return {"done": done, "total": total} if total else None
 
 
 def now_fields(path):
@@ -101,7 +150,51 @@ def agent_logs(d):
 
 
 def listing(root):
-    return [describe(d, kind) for d, kind in work_dirs(root)]
+    """This checkout's works and disposable ones, then the repo works of the repo's other worktrees.
+    Repo works carry the branch and worktree they live in."""
+    trees = ids.worktrees(root)
+    here = next((t for t in trees if t["current"]), {"path": root, "branch": ""})
+    out = []
+    for d, kind in work_dirs(root):
+        w = describe(d, kind)
+        if kind == "repo":
+            w["branch"], w["worktree"] = here["branch"], here["path"]
+        out.append(w)
+    for t in trees:
+        if not t["current"]:
+            out = merge_worktree_works(out, t)
+    return out
+
+
+def merge_worktree_works(out, tree):
+    """Add a worktree's repo works. Branches that share history carry the same work: the copy here wins,
+    unless the other one's state.json differs and is newer (the work is moving over there)."""
+    base = os.path.join(tree["path"], ".pia", "work")
+    if not os.path.isdir(base):
+        return out
+    for name in sorted(os.listdir(base)):
+        d = os.path.join(base, name)
+        if not os.path.isfile(os.path.join(d, "state.json")):
+            continue
+        w = describe(d, "repo")
+        w["branch"], w["worktree"] = tree["branch"], tree["path"]
+        same = [i for i, o in enumerate(out) if o["kind"] == "repo" and o["id"] == w["id"]]
+        if not same:
+            out.append(w)
+        elif newer_and_different(d, out[same[0]]["dir"]):
+            out[same[0]] = w
+    return out
+
+
+def newer_and_different(d, other):
+    a, b = os.path.join(d, "state.json"), os.path.join(other, "state.json")
+    try:
+        with open(a, "rb") as f, open(b, "rb") as g:
+            if f.read() == g.read():
+                return False
+        return os.path.getmtime(a) > os.path.getmtime(b)
+    except OSError:
+        return False
 
 
 def next_id(slug, root, disposable):
@@ -112,8 +205,10 @@ def next_id(slug, root, disposable):
             m = re.match(r"^(\d{3,})-", name)
             if m:
                 highest = max(highest, int(m.group(1)))
+    # A repo work also skips the numbers taken in other worktrees and branches.
+    number = highest + 1 if disposable else ids.following(highest, ids.used_elsewhere(root)[1], 1)[0]
     slug = re.sub(r"[^a-z0-9]+", "-", slug.lower()).strip("-") or "work"
-    return os.path.join(base, f"{highest + 1:03d}-{slug}")
+    return os.path.join(base, f"{number:03d}-{slug}")
 
 
 def now_section(path):

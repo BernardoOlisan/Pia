@@ -4,7 +4,7 @@
 
 **Decision Driven Development (DDD).** A good agentic system, given an intention, resources and context, should work for hours, even all night. Your attention goes only to the decisions.
 
-PIA is a workflow for coding agents, packaged as a Claude Code plugin. You say what you want. PIA talks it through with you while a scout investigates in parallel, turns the whole thing into decisions, and builds it. It writes long, exhaustive documents for itself. You read one thing: a **decision map**.
+PIA is a workflow for coding agents, packaged as a Claude Code plugin. You say what you want. PIA talks it through with you while a scout investigates in parallel, turns the whole thing into decisions, and builds it. It writes long, exhaustive documents and every decision for itself: the **decision map** is the agents' memory, and it grows with every work. You decide what matters in the talk, test in rounds, and open the map when you want to dig in.
 
 PIA only does what a session can't do by itself — memory across works, continuity after a compaction, autonomy while you're away, and that map. How to investigate, how to plan the steps and how to write the code is left to the model.
 
@@ -17,8 +17,8 @@ you: /pia:new <what you want>
   │
   ├─ Talk        one conversation that is the intention AND the research.
   │              The scout investigates while you talk, so the questions come informed.   🤖 research.md
-  ├─ Decisions   every choice becomes a decision, already decided, reviewed once         👤 decisions.md
-  │              ── mode "in-the-loop": stop here and wait for you
+  ├─ Decisions   every choice becomes a decision, already decided                         🤖👤 decisions.md
+  │              ── mode "in-the-loop": stop here and wait for you (default: keep going)
   ├─ Implement   the implementer works out its own steps and builds it                   🤖 logs/
   └─ Test        rounds: you test, give feedback, a fresh implementer fixes it — for as long as you want.
                  Only you close the work.
@@ -31,8 +31,9 @@ you: /pia:new <what you want>
 - **Decisions are memory.** New work reads past decisions to recommend the way you'd choose.
 - **Nothing stops the work:** automatic compaction for the lead and every teammate, logs to resume from, replaceable agents.
 - **The Mac keeps working with the lid closed** while agents work (PIA Awake), and sleeps again the moment nothing runs — with battery and heat guards, and your iPhone's hotspot if the Wi-Fi drops.
-- **The owl tells you when you're needed:** a native notification with its own sound when the map is ready, a round is done, an agent is stuck or Claude needs your permission — only while you're in the loop.
-- **You see it without asking:** above the prompt, the owl and the work — phase, round, who is working, whether the Mac is being held awake.
+- **The owl tells you when you're needed, in every mode:** a native notification with its own sound when a round is on your devices, something only you can decide comes up, everything is paused, an agent is really stuck, or Claude needs your permission.
+- **You see it without asking:** above the prompt, the owl and three lines — the work, round and mode; how far the round is (items done, the time left, *te toca*, *te necesito*, *en pausa*); and what is being done right now. A button opens the round's list beside the chat.
+- **A real pause:** `/pia:pause` (or saying *pausa*) lets every agent finish its step and stop; the Mac stays awake until the last one has. `/pia:continue` picks it up.
 
 ## A decision
 
@@ -77,16 +78,17 @@ The first notification asks macOS for permission; allow it. PIA's notifications 
 | Command | What it does |
 |---|---|
 | `/pia:init` | Set up PIA in a repo: `.pia/`, import `docs/RULES.md` as 📌 Binding decisions, move `CLAUDE.md` to `AGENTS.md` and point it at PIA, enable auto-compaction (600k tokens) and agent teams. Restart Claude Code afterwards. |
-| `/pia:new <what you want>` | Start a work. Keeps the machine awake, talks it through with you while a scout investigates, runs the team. Add `--out-of-the-loop` to skip the talk and let it decide everything. |
+| `/pia:new <what you want>` | Start a work. Keeps the machine awake, talks it through with you while a scout investigates, then keeps going without stopping at the map (the default, `out-of-the-loop`). `--in-the-loop` stops at the map; `--away` skips the talk and lets the agents decide everything. |
 | `/pia:transcribe` or **⌥Space** | Just dictation, no PIA: the island records until you click it (or press ⌥Space again), `gpt-transcribe` writes it, and the text is copied to your clipboard. Never reaches Claude. |
 | `/pia:transcribe follow` or **⌥⇧Space** | The same, but this take is **added** to the last one. The clipboard carries everything said since the last fresh take, one blank line between takes. |
 | `/pia:disposable <what you want>` | A **disposable** work: PIA's log, `## Now`, talk and resume-from-anywhere, with no team and **nothing in the repo** (it lives in `~/.pia/disposable/`). For small projects and quick jobs. `drop` deletes it; `adopt` turns it into a normal work. |
 | `/pia:diagram [what]` | Only when you ask: a flow, a sequence, a database schema or a map of the code, always in the same dark look. Agents write the text and PIA draws it; the lead may offer one, and just saying "draw me a diagram" works too. |
 | `/pia:status` | Where every work stands, disposable ones too. |
-| `/pia:continue [work]` | Resume a work after reviewing its decisions, or in a new session. |
+| `/pia:pause [work]` | Every agent finishes the step it is on and stops; the Mac sleeps only once the last one has. |
+| `/pia:continue [work]` | Resume a work: after a pause, after reviewing its decisions, or in a new session. |
 | `/pia:change D-017 <answer>` | Change a decision and see its impact. |
-| `/pia:in-the-loop [work]` | Stop at the decision map and wait for you (default). |
-| `/pia:out-of-the-loop [work]` | Don't stop; go all the way to implementation — including mid-talk, where the questions you haven't answered become decisions. `--default` on either changes the project default. |
+| `/pia:in-the-loop [work]` | Stop at the decision map and wait for you to review it. |
+| `/pia:out-of-the-loop [work]` | Don't stop at the map (default). Said mid-talk it means "ya, dale": the questions you haven't answered become decisions. `--default` on either changes the project default. |
 | `/pia:compact <tokens>` | Change the auto-compaction window, e.g. `600k`. |
 
 ### The island
@@ -132,6 +134,7 @@ alias pia-transcribe-reset='pkill -f "pia-voice dictate serve"; rm -f ~/Library/
     ├── decisions.md  👤 what is decided now, by weight
     ├── decisions-history.md  🤖 what changed cards used to say
     ├── log.md        🤖 the lead's summary
+    ├── round.json    🤖 the current round's items and their state (the band reads it)
     ├── diagrams/     🤖 the source of each diagram you asked for
     └── logs/         🤖 one log per agent: implementer-003, implementer-003-2-1 (round 2), …
 ```
@@ -146,6 +149,8 @@ Disposable works live outside the repo, in `~/.pia/disposable/`.
 - **Other sessions** in a PIA project compact normally at the same window, with nothing from PIA injected.
 - **Several works at once:** fine up to implementation; only one work implements at a time.
 - **Lead sessions are named** `PIA lead 003` (or `PIA disposable 001`): `claude --resume "PIA lead 003"` and the lead knows what to do.
+- **Decision IDs and work numbers never collide across branches:** each branch continues its own order and skips numbers used in other branches or worktrees.
+- **Keys never reach Claude:** a prompt with an API key in it is refused before it is sent (put it in 1Password and use `op://`). Claude Code may still keep the typed text in its local history, so rotate a key you pasted.
 - **Logs keep real time:** agents log through `scripts/log.sh`, which stamps the machine's clock and refreshes `## Now` on every entry.
 - **Interrupting or restarting Claude Code** stops in-process teammates. PIA picks up from the logs; Claude Code asks you before a stopped agent is replaced.
 - **Agent teams are experimental** in Claude Code. If they're off, PIA runs the same roles as named subagents.

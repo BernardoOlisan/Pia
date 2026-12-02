@@ -1,9 +1,9 @@
 ---
 name: new
 description: Start a new PIA work from an intention. Keeps the machine awake, then talks it through with you while a scout investigates in parallel, turns it into a decision map, and builds it.
-argument-hint: "<your intention> [--out-of-the-loop]"
+argument-hint: "<your intention> [--in-the-loop | --out-of-the-loop] [--away]"
 disable-model-invocation: true
-allowed-tools: Read, Write, Edit, Glob, Grep, Bash(python3 "${CLAUDE_PLUGIN_ROOT}/scripts/decisions.py" *), Bash(python3 "${CLAUDE_PLUGIN_ROOT}/scripts/works.py" *), Bash(ls *), Bash(mkdir -p *), Bash(date *), Bash(git rev-parse *), Bash(bash "${CLAUDE_PLUGIN_ROOT}/scripts/awake.sh" *), Bash(bash "${CLAUDE_PLUGIN_ROOT}/scripts/log.sh" *), Bash(bash "${CLAUDE_PLUGIN_ROOT}/scripts/next-decision-id.sh" *)
+allowed-tools: Read, Write, Edit, Glob, Grep, Bash(python3 "${CLAUDE_PLUGIN_ROOT}/scripts/decisions.py" *), Bash(python3 "${CLAUDE_PLUGIN_ROOT}/scripts/works.py" *), Bash(ls *), Bash(mkdir -p *), Bash(date *), Bash(git rev-parse *), Bash(bash "${CLAUDE_PLUGIN_ROOT}/scripts/awake.sh" *), Bash(bash "${CLAUDE_PLUGIN_ROOT}/scripts/log.sh" *), Bash(bash "${CLAUDE_PLUGIN_ROOT}/scripts/next-decision-id.sh" *), Bash(python3 "${CLAUDE_PLUGIN_ROOT}/scripts/round.py" *)
 ---
 
 # /pia:new (you are the PIA lead)
@@ -33,7 +33,7 @@ If the human gave no intention, say one line — "Va, cuéntame" in their langua
    bash "${CLAUDE_PLUGIN_ROOT}/scripts/awake.sh" start .pia/work/<id>
    ```
    The PID is saved in `.pia/work/<id>/caffeinate.pid`. That file is how every agent knows which process to kill later.
-4. Write `state.json` from `${CLAUDE_PLUGIN_ROOT}/templates/work/state.json`: `id`, `title`, `mode` = `out-of-the-loop` if the arguments contain `--out-of-the-loop` (`--in-the-loop` likewise), else the `mode` in `config.json`; `phase` = `talk`, `lead_session` = `${CLAUDE_SESSION_ID}`, `created` and `updated` = now.
+4. Write `state.json` from `${CLAUDE_PLUGIN_ROOT}/templates/work/state.json`: `id`, `title`, `mode` = `out-of-the-loop` if the arguments contain `--out-of-the-loop` (`--in-the-loop` likewise), else the `mode` in `config.json` (`out-of-the-loop` if it has none); `talk` = `closed` if the arguments contain `--away` (the human wants no questions at all), else `open`; `phase` = `talk`, `lead_session` = `${CLAUDE_SESSION_ID}`, `created` and `updated` = now.
 5. Copy `${CLAUDE_PLUGIN_ROOT}/templates/work/log.md` and `talk.md` into the work folder, fill the id and whatever the human already said, and log "work created" with the script.
 
 ## 2. Spawn the scout immediately (before your first question)
@@ -46,9 +46,11 @@ The human never talks to the scout. You do, in one line at a time.
 
 One conversation that is the intention and the research at once. Follow Phase 1 exactly.
 
-**Check `mode` in `state.json` before every question you would put to the human**, not once at the end. If it is `out-of-the-loop`, ask them nothing: turn every question you would have asked — including any you already asked and they never answered — into a decision of your own, marked `Asked you during the talk; you were away.`, close the talk yourself, and go to step 4 (PIA.md → Phase 1 → *When the human isn't there*). If they switch mid-talk, that takes effect on the spot.
+**The talk happens in both modes**: the human just started the work, so they are there. The mode only decides whether you stop at the map afterwards.
 
-In short, while they are in the loop:
+**Check `talk` in `state.json` before every question you would put to the human**, not once at the end. If it is `closed` (they used `--away`, switched to `/pia:out-of-the-loop` mid-talk, or said they are leaving), ask them nothing more: turn every question you would have asked — including any you already asked and they never answered — into a decision of your own, marked `Asked you during the talk; you were away.`, close the talk yourself, and go to step 4 (PIA.md → Phase 1 → *When the human isn't there*).
+
+In short, while the talk is open:
 
 - **One or two questions at a time**, in the human's language, like a colleague. No numbered rounds.
 - **Ask only what the scout can't find out.** Send the scout what to look at as the talk moves; ask it direct questions and take two-or-three-line answers. **Never read `research.md`** — that is how your context stays small.
@@ -56,7 +58,9 @@ In short, while they are in the loop:
 - Record what the human settles under *Decided by you* in `talk.md`; those become `Status: human` cards.
 - **End by demonstrating you understood:** summarise the work back to them — intention, scope, what matters most — and ask them to confirm. If they correct it or add something, carry on; the talk is never closed.
 
-Write `talk.md` as you go, from `${CLAUDE_PLUGIN_ROOT}/templates/work/talk.md`. Then set phase `decisions`, log it, and tell the human in one line which mode is on (they can switch with `/pia:in-the-loop` or `/pia:out-of-the-loop`).
+Write `talk.md` as you go, from `${CLAUDE_PLUGIN_ROOT}/templates/work/talk.md`. When they confirm, set `talk` = `closed` and phase `decisions`, and log it. Then tell them, short:
+- `out-of-the-loop` → what they decided, one line each, 🔴 and 🟡 first, and that you are starting and will tell them when it is ready to test (they can still say `/pia:in-the-loop` to review the map first);
+- `in-the-loop` → that you'll have the decision map ready for them to review.
 
 ## 4. Lead the team (PIA.md → Team, Phases 2 to 4)
 
@@ -68,7 +72,8 @@ Spawn teammates with the Agent tool, **always passing a `name`** (with agent tea
 > Templates for work files: `${CLAUDE_PLUGIN_ROOT}/templates/work/`. Decision ID script: `bash "${CLAUDE_PLUGIN_ROOT}/scripts/next-decision-id.sh" <project root> {id} <count>`. Map bookkeeping (summary line, one card, history, drift): `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/decisions.py"`.
 > {For the scout during the talk: the lead will send you what to look at and direct questions. Answer in two or three lines, never with a document.}
 > {For a replacement or a test-round implementer: this is round {R}. Resume from the files, the `## Now` of `log.md`, and `logs/{previous agent}.md`. The items to fix: …}
-> Never go quiet: message the lead at least every 15 minutes, and check on anything you wait for yourself. Never commit `.pia/`, and never run `git reset --hard`, `git checkout --`, `git clean` or anything else that throws away work you didn't make (PIA.md → All agents 9–10).
+> Never go quiet: message the lead at least every 15 minutes, and check on anything you wait for yourself. Run any helper subagent in the foreground, never in the background (its report would go to the lead, not to you). If `state.json` has `paused` or the lead sends PAUSE, finish your step, log `PAUSED`, answer PAUSED and wait for RESUME (PIA.md → All agents 11–12).
+> {For a test-round implementer: mark each round item as you start and finish it: `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/round.py" set .pia/work/{id} <n> doing|done --by {your name}`.} Never commit `.pia/`, and never run `git reset --hard`, `git checkout --`, `git clean` or anything else that throws away work you didn't make (PIA.md → All agents 9–10).
 
 | When | Spawn | Their sections |
 |---|---|---|
@@ -105,4 +110,4 @@ Check the other works' `state.json` (PIA.md → *Works in parallel*). If another
 3. Shut down the implementer, and commit `.pia/` in one `docs(pia): work <NNN> round 0` commit.
 4. Tell the human, short (PIA.md → *Writing for the human*): what was built, how to test it (numbered steps), what couldn't be verified, and any decision you need them to confirm (log each as `ASKED D-NNN: …`).
 
-Then every batch of feedback is a round (PIA.md → Phase 4): open it (`round` + 1, `talk.md`), record changed decisions first, build it with a fresh `implementer-<NNN>-<R>-1` — or a quick fix done by you, logged as `QUICK FIX` — with keep-awake on while it works, and close it. **Only the human closes the work.** When they say it's done: ask once more about every `ASKED` decision still unanswered, mark every card still `Status: agent` as `approved`, set phase `done`, commit `.pia/`, and shut down the team.
+Then every batch of feedback is a round (PIA.md → Phase 4): open it (`round` + 1, `talk.md`, and the round's list with `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/round.py" open` and `add`), record changed decisions first, build it with a fresh `implementer-<NNN>-<R>-1` — or a quick fix done by you, logged as `QUICK FIX` — with keep-awake on while it works, and close it. **Only the human closes the work.** When they say it's done: ask once more about every `ASKED` decision still unanswered, mark every card still `Status: agent` as `approved`, set phase `done`, commit `.pia/`, and shut down the team.

@@ -40,7 +40,9 @@ enum Hotspot {
             print("hotspot: cleared")
             return 0
         case "join":
-            return join() ? 0 : 1
+            let result = join()
+            print("hotspot: \(result.message)")
+            return result.ok ? 0 : 1
         case "show":
             print(config().map { "hotspot: \($0.ssid) (joins after \(Int($0.after)) s without network)" } ?? "hotspot: not set")
             return 0
@@ -59,18 +61,36 @@ enum Hotspot {
         return nil
     }
 
+    /// Join the configured hotspot. `message` is one line for a log or the terminal (without the
+    /// "hotspot: " prefix) — with the networksetup output when it fails — and never contains the password.
+    /// `device` is the Wi-Fi device used, if one was found.
     @discardableResult
-    static func join() -> Bool {
-        guard let c = config() else { print("hotspot: not set"); return false }
+    static func join() -> (ok: Bool, message: String, device: String?) {
+        guard let c = config() else { return (false, "not set", nil) }
         let password = Shell.run("/usr/bin/security", ["find-generic-password", "-s", service, "-a", c.ssid, "-w"])
-        guard password.code == 0 else { print("hotspot: no password in the Keychain for \(c.ssid)"); return false }
-        guard let device = wifiDevice() else { print("hotspot: no Wi-Fi device"); return false }
+        guard password.code == 0 else { return (false, "no password in the Keychain for \(c.ssid)", nil) }
+        guard let device = wifiDevice() else { return (false, "no Wi-Fi device found in networksetup -listallhardwareports", nil) }
         let pw = password.out.trimmingCharacters(in: .whitespacesAndNewlines)
+        let started = Date()
         let result = Shell.run("/usr/sbin/networksetup", ["-setairportnetwork", device, c.ssid, pw], timeout: 40)
+        let seconds = String(format: "%.1f", Date().timeIntervalSince(started))
         // networksetup prints an error and still exits 0 when it can't join.
-        let ok = result.code == 0 && result.out.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
-        print(ok ? "hotspot: joined \(c.ssid)" : "hotspot: could not join \(c.ssid): \(result.out.trimmingCharacters(in: .whitespacesAndNewlines))")
-        return ok
+        var output = oneLine(result.out)
+        if !pw.isEmpty { output = output.replacingOccurrences(of: pw, with: "•••") }
+        let ok = result.code == 0 && output.isEmpty
+        let message = ok
+            ? "joined \(c.ssid) on \(device) in \(seconds) s"
+            : "could not join \(c.ssid) on \(device) (exit \(result.code), \(seconds) s): \(output.isEmpty ? "no output" : output)"
+        return (ok, message, device)
+    }
+
+    /// Trimmed, newlines folded to " | ", capped so a log line stays a line.
+    static func oneLine(_ text: String) -> String {
+        let parts = text.split(whereSeparator: \.isNewline)
+            .map { $0.trimmingCharacters(in: .whitespaces) }
+            .filter { !$0.isEmpty }
+        let line = parts.joined(separator: " | ")
+        return line.count > 400 ? String(line.prefix(400)) + "…" : line
     }
 
     static func fail(_ message: String) -> Int32 {

@@ -1,6 +1,6 @@
 ---
 name: in-the-loop
-description: Switch a PIA work to in-the-loop mode, so it stops when the decision map is finished and waits for you.
+description: Switch a PIA work to in-the-loop mode, so it stops when the decision map is finished and waits for you to review it.
 argument-hint: "[work id or number] [--default]"
 disable-model-invocation: true
 allowed-tools: Read, Edit, Glob, Bash(python3 "${CLAUDE_PLUGIN_ROOT}/scripts/works.py" *), Bash(ls *), Bash(date *), Bash(bash "${CLAUDE_PLUGIN_ROOT}/scripts/log.sh" *)
@@ -17,5 +17,5 @@ Set `"mode": "in-the-loop"` and `updated` in its `state.json`, and log the switc
 
 Reply in one line.
 
-- If its phase is `talk`, the human is back: carry on asking them questions from where the conversation stopped, and say so.
-- If the work is already past the decision map (phase `implement`, `test` or `done`), say that this mode only matters during the talk and at the decision map, so this work won't stop now.
+- If its phase is `talk`, the human is back: set `"talk": "open"`, carry on asking them questions from where the conversation stopped, and say so.
+- If the work is already past the decision map (phase `implement`, `test` or `done`), say that this mode only matters at the decision map, so this work won't stop now.

@@ -34,7 +34,7 @@ The disposable work grew into something the project should remember. It needs `.
 If no intention was given, say "Va, cuéntame" in their language and wait.
 
 1. **Create it.** `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/works.py" next-id <short-slug> --disposable` gives the folder; `mkdir -p <folder>/logs`.
-2. `state.json` from `${CLAUDE_PLUGIN_ROOT}/templates/work/state.json`, with `"kind": "disposable"`, `id` = the folder name, `title`, `mode` = `in-the-loop` (or `out-of-the-loop` if the arguments say so), `phase` = `work`, `round` = `0`, `lead_session` = `${CLAUDE_SESSION_ID}`, `created`/`updated` from `date '+%Y-%m-%d %H:%M'`.
+2. `state.json` from `${CLAUDE_PLUGIN_ROOT}/templates/work/state.json`, with `"kind": "disposable"`, `id` = the folder name, `title`, `mode` = `out-of-the-loop` (or `in-the-loop` if the arguments say so), `phase` = `work`, `round` = `0`, `lead_session` = `${CLAUDE_SESSION_ID}`, `created`/`updated` from `date '+%Y-%m-%d %H:%M'`.
 3. `log.md` and `talk.md` from the templates. In `talk.md` keep only *Intention*, *Decided by you* and *The conversation*; fill what the human said.
 4. Log `disposable work created` with the log script (`--phase work --round 0`). **Every** later step goes through it.
 5. Tell the human in one line: the work's number, that nothing goes into the repo, and that `/pia:continue` picks it up from any session.

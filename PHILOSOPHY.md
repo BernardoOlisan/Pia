@@ -109,3 +109,16 @@ A harness should do the boring work, not the hard work.
 The human's decisions become reusable knowledge: a kind of **organizational memory**. Every new piece of work reads the decisions already made in the project to learn how the human thinks:
 
 > "In past work you preferred online-only for this kind of architecture, so I'll assume online-only, unless there's a reason to deviate."
+
+## The talk is where I decide; the map is the agents' memory
+
+Months of real use showed where the human actually is. I don't read the decision map as a step. I decide in the talk: that conversation is where the heavy forks get settled, the 🔴 and 🟡 ones, while I'm there and the scout is looking. Then I test, round after round, and that is where my time goes.
+
+So the map is, first of all, **for the agents**. Every decision, with its reason, is written for the next agent that opens the project, and it compounds: the more works there are, the more an agent knows how I would choose before it asks. I open the map, or ask for a diagram, when I want to dig into what was done and why. That is why everything must still be written as a decision: not for my review, but so the memory stays whole.
+
+Two things follow from that:
+
+- **Out of the loop is the normal case.** It means "don't stop at the map", not "don't talk to me": the work starts with the talk, and when it ends I get a short summary of what I decided and the work keeps going.
+- **Being told is not being asked.** In any mode, the system tells me when I can test, when something truly needs me, and when everything has stopped. I shouldn't have to ask "¿cómo va?": the band answers it, from the round's own list.
+
+**Rules the human keeps repeating belong in 📌 Binding.** A Binding decision is read by every agent before it starts, so writing it once changes how all of them work from then on. That is how the boss directs the organization: not by repeating the instruction every round, but by deciding it once.

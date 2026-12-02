@@ -2,3 +2,15 @@
 *.pid
 # Lock used while reserving decision IDs
 .decision-id.lock/
+# Screenshots, recordings and clips the human sends stay on disk, never in git
+*.png
+*.jpg
+*.jpeg
+*.gif
+*.heic
+*.webp
+*.mov
+*.mp4
+*.webm
+# Lock used while writing a round's list
+.round.lock

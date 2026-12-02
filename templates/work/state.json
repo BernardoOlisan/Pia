@@ -1,7 +1,8 @@
 {
   "id": "",
   "title": "",
-  "mode": "in-the-loop",
+  "mode": "out-of-the-loop",
+  "talk": "open",
   "phase": "talk",
   "round": 0,
   "lead_session": "",

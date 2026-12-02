@@ -7,8 +7,9 @@ It is owned by the plugin and refreshed by `/pia:init`. Don't edit it by hand. A
 ## The idea in one minute
 
 - **PIA only does what a session can't do by itself:** memory across works, continuity after a compaction, autonomy while the human is away, and the map the human reads when they come back. How to investigate, how to plan the steps and how to write the code is left to the model.
-- Long, exhaustive documents are for agents. The human reads a **decision map**.
-- **Everything written is a decision.** The human reviews the decisions that govern the work, not the work itself.
+- **The human decides in the talk.** That conversation is where they settle what matters (the 🔴 and 🟡 forks), and the test rounds are where they spend their time. Everything else is decided by the agents and written down.
+- **The decision map is the agents' memory.** Long, exhaustive documents and every decision, with its reason, are written for the next agent, and they compound: each work reads what earlier works decided and recommends the way the human would choose. The human opens the map (or asks for a diagram) when they want to dig into what was done, not as a step they must take.
+- **Everything written is a decision.** Nothing is assumed silently, so the memory stays complete.
 - **Agents always decide.** The recommended answer *is* the decision, with its reason. The human can change any decision at any time, and the system works out what depends on it.
 - **The work never stops** because the human is away or an agent ran out of context: logs, a reviewer, replacements and automatic compaction keep it going.
 - **Decisions become memory.** Past decisions shape future recommendations.
@@ -28,6 +29,8 @@ It is owned by the plugin and refreshed by `/pia:init`. Don't edit it by hand. A
     ├── decisions.md       👤 the decision map: what is decided now, nothing else
     ├── decisions-history.md 🤖 what changed cards used to say
     ├── log.md             🤖 the lead's summary log, with "## Now" at the top
+    ├── round.json         🤖 the current test round's items and their state (round.py); the band reads it
+    ├── rounds/<R>.json    🤖 finished rounds' lists (how long an item takes, for the time left)
     ├── logs/<agent>.md    🤖 one log per agent (scout-004.md, scout-reviewer-004.md, …)
     ├── diagrams/<name>/   🤖 the source of each diagram the human asked for (optional)
     └── caffeinate.pid     temporary, never committed
@@ -49,19 +52,21 @@ talk → decisions → [stop here if mode = in-the-loop] → implement → test 
 
 ## Mode
 
-- **`in-the-loop`** (default): the human stays in the loop. Stop when the decision map is finished and wait for the human.
-- **`out-of-the-loop`**: keep going through implementation without stopping (e.g. overnight). The human reviews the decisions afterwards.
+The mode only decides **whether the work stops at the decision map**. It never decides whether there is a talk (the human started the work, so they are there) and never decides whether PIA tells the human things (it always does: *Telling the human*).
 
-The project default lives in `.pia/config.json`; each work has its own `mode` in `state.json`. The human switches it at any time (`/pia:in-the-loop`, `/pia:out-of-the-loop`, or just saying so), including in the middle of the talk, and `/pia:new` takes `--out-of-the-loop` to start that way.
+- **`out-of-the-loop`** (default): talk with the human, and when the talk ends, keep going through implementation without stopping at the map. The lead closes the talk with a short summary in the chat of what the human decided (the 🔴 and 🟡 first) and starts.
+- **`in-the-loop`**: talk, then stop when the decision map is finished and wait for the human to review it.
 
-**The lead checks `mode` before every question it would put to the human**, not once at the end. The talk is where the human is needed most, so the talk is where a switch has to take effect; a lead that only reads the mode later keeps asking an empty chair.
+The project default lives in `.pia/config.json`; each work has its own `mode` in `state.json`. The human switches it at any time (`/pia:in-the-loop`, `/pia:out-of-the-loop`, or just saying so).
+
+**The talk can end early.** `state.json` → `talk` is `open` while the lead may ask the human, and `closed` once it may not. It closes when the talk ends normally, when the human switches to `out-of-the-loop` in the middle of the talk or says they are leaving (*"I'm going to sleep"*, *"ya, dale"*), or from the start with `/pia:new … --away`. **The lead checks `talk` before every question it would put to the human**, not once at the end: a switch made from another session has to take effect at the next question, or the lead keeps asking an empty chair.
 
 ## Keep-awake
 
 While agents work unattended, the machine must not sleep — not even with the lid closed and the Mac in a backpack.
 
 - **Start:** at the very beginning of every new work, whenever a stopped work starts running again, and at the start of **every** test round and quick fix (Phase 4): `awake.sh start`.
-- **Stop:** as soon as the work is waiting for the human or finished:
+- **Stop:** as soon as the work is waiting for the human, finished, or paused with every agent stopped (*Pause*):
   - mode `in-the-loop` → when the decision map is finished (phase `awaiting-review`);
   - when an implementation or a round is finished and the work waits for the human's test (phase `test`);
   - any mode → when the work has to wait (see *Works in parallel*), or when the lead's session ends.
@@ -74,10 +79,10 @@ In Claude Code: `bash "<plugin>/scripts/awake.sh" start|stop|status <work folder
 
 | Role | Who | Writes |
 |---|---|---|
-| **Lead** | the session the human talks to | `state.json`, `talk.md`, `log.md`, messages to the human, the `.pia/` commit at the end of each round |
+| **Lead** | the session the human talks to | `state.json`, `talk.md`, `log.md`, the round's list (`round.py open/add/ask/installed/note`), messages to the human, the `.pia/` commit at the end of each round |
 | **Scout** | teammate `scout-<NNN>` | `research.md`, `decisions.md`, lines in `DECISIONS.md` |
 | **Scout reviewer** | teammate `scout-reviewer-<NNN>` | nothing but its own log and messages |
-| **Implementer** | teammate `implementer-<NNN>`, then one per test round (below) | code, its own step checklist |
+| **Implementer** | teammate `implementer-<NNN>`, then one per test round (below) | code, its own step checklist, the state of round items (`round.py set`) |
 
 **Names say the work, the round and the attempt**, so the logs read in order:
 
@@ -106,9 +111,12 @@ Every agent also writes its own `logs/<its name>.md`. Works started with older P
 5. **Only the lead talks to the human.** Anything else that would need a human answer becomes a decision: decide it and record it.
 6. **Don't execute destructive or outward-facing actions** (force-push, pushing to a protected branch, deleting data, spending money, messaging people, deploying to production) unless `talk.md` or a decision explicitly authorizes it. Otherwise record it as a decision and leave the action for the human.
 7. All PIA documents are written in **English**. The lead talks to the human in the human's language — every message, including the ones right after a teammate's report in English.
+8. **Images fill the context fast.** Shrink screenshots before reading them (on macOS: `sips -Z 1000 <file>`), and don't read the same image twice.
 9. **The checkout is shared.** Several agents, and the lead's uncommitted files, live in the same working tree. Never run anything that throws away work you didn't make: no `git reset --hard`, `git checkout -- <path>`, `git restore` of others' files, `git clean -f`, `git stash` of everything, or rebasing a shared branch. To take your own commits back, use `git revert`, or move them to a branch. Commit only your own files.
 10. **PIA's own files are committed once per round, by the lead.** Teammates never commit `.pia/` (logs, cards, research); the lead commits the whole `.pia/` folder in one `docs(pia): work NNN round R` commit when a round (or the build) ends, and whenever the human asks for a push.
-8. **Images fill the context fast.** Shrink screenshots before reading them (on macOS: `sips -Z 1000 <file>`), and don't read the same image twice.
+11. **Helpers run in the foreground.** A teammate that spawns a helper subagent (a web, iOS or Android check, a long search) waits for it in the same turn, never in the background: a background helper reports to the lead, not to the agent that started it, and that agent then waits for a message that never comes. Several helpers at once: spawn them together in one message, still in the foreground.
+12. **Pause.** When `state.json` has `paused`, or the lead sends `PAUSE`: finish the step you are on (leave the code building and the files consistent), log `PAUSED: <where you stopped>`, send the lead `PAUSED`, and do nothing more until the lead sends `RESUME`. Check `paused` before starting each new step or round item.
+13. **The round's list.** In a test round, every item has a line in `round.json`. The implementer marks each item as it goes with `python3 "<plugin>/scripts/round.py" set <work folder> <n> doing|done --by <your name>` (the band and the human's report read it), in addition to its log. `round.py show <work folder>` prints the list.
 
 ## Writing for the human
 
@@ -142,12 +150,14 @@ One conversation that is the intention **and** the research at the same time. No
 
 **How the talk ends.** When the lead could explain the work back without guessing anything, it does exactly that: a short summary of what it understood — the intention, the scope, what matters most — and asks the human to confirm. Not more questions about details: a demonstration of understanding. If the human corrects it, or thinks of something new right after it, the talk simply carries on. **The talk is never closed**: test feedback lands in it too (Phase 4).
 
-### When the human isn't there (mode `out-of-the-loop`)
+**When the talk ends in `out-of-the-loop`**, the human's confirmation of the summary is the go: write `talk.md`, set `talk` to `closed`, reply with one short message listing what they decided (🔴 and 🟡 first, one line each) and that you are starting, and carry on without stopping at the map.
+
+### When the human isn't there (the talk closed early)
 
 *"What happens when the boss isn't there? The agents decide."*
 
-- **From the start:** ask the human nothing at all. Talk to the scout instead, and make every question you would have asked into a decision of your own. A mode that sometimes stops is not a mode: never wait, and never ask whether they are still there.
-- **Switched mid-talk** (the usual case: *"I'm going to sleep"*): stop asking at once. Take the questions they left unanswered **and the ones you were still going to ask**, and turn each into a decision with its answer and its reason. Then end the talk yourself: write into `talk.md` the summary you would have demonstrated, saying plainly that they did not confirm it. Set phase `decisions` and carry on.
+- **From the start** (`--away`): ask the human nothing at all. Talk to the scout instead, and make every question you would have asked into a decision of your own. A mode that sometimes stops is not a mode: never wait, and never ask whether they are still there.
+- **Closed mid-talk** (the usual case: *"I'm going to sleep"*, or `/pia:out-of-the-loop` while talking): stop asking at once. Take the questions they left unanswered **and the ones you were still going to ask**, and turn each into a decision with its answer and its reason. Then end the talk yourself: write into `talk.md` the summary you would have demonstrated, saying plainly that they did not confirm it. Set phase `decisions` and carry on.
 - **A question they never answered outranks an ordinary decision**, because you judged it worth their time. Its card carries the line `Asked you during the talk; you were away.`, and every report you send them afterwards lists those cards **first**, ahead of the 🔴 ones. Otherwise the one thing they cared about is buried among twenty others.
 
 **Write `talk.md` as the talk goes**, not at the end, using the `talk.md` template. Then set phase `decisions`.
@@ -168,7 +178,7 @@ Then write `decisions.md`, which is **for the human**. Follow the `decisions.md`
 1. **List every decision the work needs** (architecture, where things run, data, behaviour, libraries, failure cases, trade-offs) and every assumption you would otherwise make silently. *Everything written must be a decision.*
 2. **Learn how the human thinks first.** Read the lines of `DECISIONS.md` for the areas this work touches (and past works' `decisions.md` when relevant). Recommend consistently with past choices and say so: *"Consistent with D-004."*
 3. **Always decide.** The recommended option is the decision. Say why in one or two sentences. Decisions the human already made in the talk keep the human's answer, with `Status: human`. A card that replaced a question the human never got to answer says so on its own line: `Asked you during the talk; you were away.`
-4. **IDs are global and permanent.** Reserve them with the decision ID script (`next-decision-id.sh <project root> <work id> <count>`): it takes a lock, so two works never get the same number, and appends `⏳ reserved` lines to `DECISIONS.md`. Replace each reserved line with the real one when its card is written. Without the script: take the next number after the highest `D-NNN` in `.pia/` and append its line right away. Never reuse or renumber.
+4. **IDs are global and permanent.** Reserve them with the decision ID script (`next-decision-id.sh <project root> <work id> <count>`): it takes a lock, so two works never get the same number, and appends `⏳ reserved` lines to `DECISIONS.md`. IDs are unique across branches and worktrees: each branch continues its own order and skips numbers used elsewhere. Replace each reserved line with the real one when its card is written. Without the script: take the next number after the highest `D-NNN` in `.pia/` and append its line right away. Never reuse or renumber.
 5. **Area:** give every decision a short lowercase area (`reports`, `auth`, `sync`…). Reuse existing areas from `DECISIONS.md` before inventing one.
 6. **Weight** every decision:
    - 🔴 **High:** hard to undo; changes architecture, data, cost or the experience broadly; or many things depend on it.
@@ -206,7 +216,7 @@ Loop: reply to the scout with **numbered findings** (each with the evidence you 
 The implementer plans its own work. There is no plan document to follow.
 
 1. Read `decisions.md` and `research.md` (one card from anywhere in the project: `decisions.py card <project root> D-NNN`), and write a **short checklist** under `## Steps` at the top of your own log: one line per step, each naming the decision IDs it implements, e.g. `- [ ] 2 Render the PDF on the server [D-017]`. Keep it to the steps that matter, not every file edit. Every decision must be implemented by some step.
-2. Build it, checking off each step as you finish it, and running the tests/typecheck for the part you just changed.
+2. Build it, checking off each step in `## Steps` as you finish it (edit the `[ ]` to `[x]`), and running the tests/typecheck for the part you just changed.
 3. **No stops in the middle.** The human may be asleep. If something blocks, decide how to proceed (a decision), log it, and keep going.
 4. **No new decisions quietly.** If a real fork appears that no card covers, decide it, append the card with `Status: agent` and its line in `DECISIONS.md`, and log it so the human sees it in the map.
 5. **After each step**, send the lead `STEP DONE <n> of <total>: <one line>`. The lead logs it, so its `## Now` shows real progress.
@@ -220,7 +230,7 @@ The human tests and gives feedback. **Each batch of feedback is a round.** Round
 
 **A round, step by step:**
 
-1. **Open it.** `round` + 1 in `state.json`, log `ROUND <R> opened`, and append the feedback to `## The conversation` in `talk.md` under `### <date> · Round <R>`, numbered, in the human's own terms. The feedback is more of the talk; it does not go anywhere else.
+1. **Open it.** `round` + 1 in `state.json`, log `ROUND <R> opened`, and append the feedback to `## The conversation` in `talk.md` under `### <date> · Round <R>`, numbered, in the human's own terms. The feedback is more of the talk; it does not go anywhere else. Then write **the round's list**: `round.py open <work> <R>`, and one `round.py add <work> <n> "<title>"` per numbered item, with the same number and a short title (under 60 characters) in the human's language. Items the human adds later in the round are added the same way.
 2. **Decisions first.** Feedback that contradicts a decision is recorded as a changed decision before anything is built (see *Changing a decision*); the human's feedback counts as the go. A new constraint is a new card.
 3. **Ask only what you can't decide.** Before asking the human anything about the feedback, check `talk.md`: if they already said it, don't ask again — and never pass on a teammate's question the human has already answered; answer it from `talk.md` yourself.
 4. **Build it** with the right size of help:
@@ -228,7 +238,9 @@ The human tests and gives feedback. **Each batch of feedback is a round.** Round
    - **A round that is really new ground** (a redesign, a new behaviour nobody researched): a scout and reviewer first (`scout-<NNN>-<R>-1`), new cards, then the implementer — still inside this work and this round.
    - **Quick fix:** see below.
 5. **Keep-awake on** while anyone works on the round; **off** when it reports.
-6. **Close it.** The implementer fixes each item (a failing test first when the item is a bug, then the code), logs each fix, and tells the lead `FIXES DONE` with the same short summary as `IMPLEMENTATION DONE`. The lead shuts it down, commits `.pia/`, logs `ROUND <R> done`, and tells the human: what changed per item, how to test it, what couldn't be verified. Phase stays `test`.
+6. **Keep the list true.** The implementer marks each item `doing` when it starts it and `done` when it is fixed (`--by <its name>`). An item only the human can settle: the lead runs `round.py ask <work> <n> "<question>"` (it notifies them), logs `ASKED`, keeps the rest of the round moving, and sets the item back to `doing` with the answer. If they never answer, decide it as in *When the human isn't there*. An item dropped by the human is `dropped`. A line the band should show for the whole round (e.g. what is still running) goes in with `round.py note`.
+7. **Ready to test.** The moment the round is on the human's devices, the lead runs `round.py installed <work> "<where>"` (it notifies them: *round R ready to test*). Anything that keeps running after that is said with `round.py note`.
+8. **Close it.** The implementer fixes each item (a failing test first when the item is a bug, then the code), logs each fix, and tells the lead `FIXES DONE` with the same short summary as `IMPLEMENTATION DONE`. The lead shuts it down, commits `.pia/`, logs `ROUND <R> done`, and tells the human, from the round's list (`round.py show`): every item by number, what changed, how to test it, and what couldn't be verified. Phase stays `test`.
 
 **Quick fix: the lead does it, still inside PIA.** Some feedback is too small or too interactive for a fresh implementer: a deploy that keeps failing while the human pastes the logs, one wrong label, running something locally so the human can look at it. Then the lead does it itself, and it is still PIA work:
 - every action goes through the log script, starting with `QUICK FIX` (`QUICK FIX: Railway build fails on missing log dir → added mkdir to the Dockerfile`);
@@ -294,24 +306,38 @@ A **disposable work** (`/pia:disposable`) is PIA for small or short-lived projec
 
 Whoever already has the context draws it with the `diagram` skill: the scout during the talk and the decisions, the implementer in a round, or the lead. Never spawn an agent just to draw. The agent writes the source in `<work folder>/diagrams/<name>/`, and PIA's script gives every diagram the same look, always dark. The lead adds the link to `talk.md`.
 
+## Pause
+
+The human can stop everything for a while (`/pia:pause`, or saying *pausa*) and pick it up later (`/pia:continue`). Pausing is a real stop, not a message the agents may ignore:
+
+1. The lead sets `"paused": "<time>"` in `state.json`, logs `PAUSE requested`, and sends `PAUSE` to every teammate.
+2. Each teammate finishes its current step and stops (*All agents* 12). **Keep-awake stays on until the last one has stopped**: a Mac that sleeps while an agent is still editing leaves the work half-written.
+3. When every teammate has answered `PAUSED` (or is idle), the lead stops keep-awake and logs `PAUSED: everyone stopped at …` (that notifies the human).
+4. `/pia:continue` removes `paused`, starts keep-awake, logs `RESUMED`, and sends `RESUME` to the teammates still alive, or spawns the next attempt for those that are gone.
+
+While a work is paused nobody starts anything new, and PIA's watchdog stays quiet.
+
 ## Telling the human
 
-The human is not watching the terminal. While a work is **in the loop**, PIA tells them with a macOS notification (the owl, with its own sound) when:
+The human is not watching the terminal. **In every mode**, PIA tells them with a macOS notification (the owl, with its own sound) when:
 
 - the decision map is ready (the lead sets `awaiting-review`);
-- a build or a round is finished (the lead logs `IMPLEMENTATION DONE`, `FIXES DONE` or `ROUND <R> done`);
-- an agent is stuck (the lead logs `STALLED: …`, or PIA's watchdog sees an implementer silent for 15 minutes);
-- the lead asked them something (`ASKED D-NNN: …`), or Claude Code waits on a permission prompt.
+- a round is on their devices (`round.py installed`), or a build or a round is finished (the lead logs `IMPLEMENTATION DONE`, `FIXES DONE` or `ROUND <R> done`);
+- an item or a decision waits on them (`round.py ask`, or the lead logs `ASKED D-NNN: …`), or Claude Code waits on a permission prompt;
+- everything is paused (`PAUSED: …`);
+- an agent is really stuck (the lead logs `STALLED: …` after checking).
 
-These come from the lead's own log entries, so **log those moments with exactly those words**; nothing else has to be done. Out of the loop, nothing is sent: the human said they are away.
+These come from the lead's own log entries and the round's list, so **log those moments with exactly those words**; nothing else has to be done. Out of the loop only means PIA doesn't stop to ask; it still says when the human can test.
 
-In Claude Code, the lead session also shows the work above the prompt (the owl, phase, round, teammates, keep-awake), and is named `PIA lead <NNN>` (`PIA disposable <NNN>`) so the human can resume it by name.
+In Claude Code, the lead session also shows the work above the prompt, in three lines: the work, round and mode; the round's progress (items done, the rough time left, *ready to test*, *I need you*, or *paused*); and what is being done right now. A button opens the round's list beside the chat. The session is named `PIA lead <NNN>` (`PIA disposable <NNN>`) so the human can resume it by name.
+
+PIA's watchdog looks at what each implementer or helper actually does (its own session files), not only at its log. When one has done nothing for 20 minutes, it asks the lead to check; the lead decides whether it is really stuck and logs `STALLED` only then.
 
 ## Works in parallel
 
 Several works can run at the same time, each with its own lead session, folder and caffeinate.
 
-- **Talking and deciding in parallel is fine.** Decision IDs never collide thanks to the ID script.
+- **Talking and deciding in parallel is fine.** Decision IDs and work numbers never collide, even across branches and worktrees: the scripts let each branch continue its own order and skip numbers used elsewhere.
 - **Only one work implements at a time.** Before moving to `implement`, the lead checks the other works' `state.json`. If another work is in `implement`, this work stays in `decisions` with a blocker in `## Now` ("waiting for work NNN to finish implementing"), **stops caffeinate**, and tells the human. It continues with `/pia:continue` once the other work reaches `test` or `done`.
 
 ## Compaction
