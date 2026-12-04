@@ -80,7 +80,7 @@ Run:
 python3 "${CLAUDE_PLUGIN_ROOT}/scripts/pia-settings.py" "<repo root>"
 ```
 
-It merges into `.claude/settings.json`: `autoCompactWindow` (from `.pia/config.json`, default 600000 tokens) and `env.CLAUDE_CODE_EXPERIMENTAL_AGENT_TEAMS = "1"`.
+It merges into `.claude/settings.json`: `autoCompactWindow` (from `.pia/config.json`, default 400000 tokens) and `env.CLAUDE_CODE_EXPERIMENTAL_AGENT_TEAMS = "1"`.
 
 ## 6. PIA.app (macOS only)
 

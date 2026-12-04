@@ -14,7 +14,7 @@ from pathlib import Path
 
 MIN_TOKENS = 100_000
 MAX_TOKENS = 1_000_000
-DEFAULT_TOKENS = 600_000
+DEFAULT_TOKENS = 400_000
 
 
 def parse_tokens(text):

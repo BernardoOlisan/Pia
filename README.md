@@ -77,7 +77,7 @@ The first notification asks macOS for permission; allow it. PIA's notifications 
 
 | Command | What it does |
 |---|---|
-| `/pia:init` | Set up PIA in a repo: `.pia/`, import `docs/RULES.md` as 📌 Binding decisions, move `CLAUDE.md` to `AGENTS.md` and point it at PIA, enable auto-compaction (600k tokens) and agent teams. Restart Claude Code afterwards. |
+| `/pia:init` | Set up PIA in a repo: `.pia/`, import `docs/RULES.md` as 📌 Binding decisions, move `CLAUDE.md` to `AGENTS.md` and point it at PIA, enable auto-compaction (400k tokens) and agent teams. Restart Claude Code afterwards. |
 | `/pia:new <what you want>` | Start a work. Keeps the machine awake, talks it through with you while a scout investigates, then keeps going without stopping at the map (the default, `out-of-the-loop`). `--in-the-loop` stops at the map; `--away` skips the talk and lets the agents decide everything. |
 | `/pia:transcribe` or **⌥Space** | Just dictation, no PIA: the island records until you click it (or press ⌥Space again), `gpt-transcribe` writes it, and the text is copied to your clipboard. Never reaches Claude. |
 | `/pia:transcribe follow` or **⌥⇧Space** | The same, but this take is **added** to the last one. The clipboard carries everything said since the last fresh take, one blank line between takes. |
@@ -89,7 +89,7 @@ The first notification asks macOS for permission; allow it. PIA's notifications 
 | `/pia:change D-017 <answer>` | Change a decision and see its impact. |
 | `/pia:in-the-loop [work]` | Stop at the decision map and wait for you to review it. |
 | `/pia:out-of-the-loop [work]` | Don't stop at the map (default). Said mid-talk it means "ya, dale": the questions you haven't answered become decisions. `--default` on either changes the project default. |
-| `/pia:compact <tokens>` | Change the auto-compaction window, e.g. `600k`. |
+| `/pia:compact <tokens>` | Change the auto-compaction window, e.g. `400k`. Implementers and their helpers are stopped earlier, at 200k (`cap` in `.pia/config.json`). |
 
 ### The island
 
