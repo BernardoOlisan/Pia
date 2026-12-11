@@ -35,7 +35,7 @@ final class NotchPanel: NSPanel {
 /// full-screen app or a display change — so every Space change re-orders it and re-measures the screen.
 @MainActor
 public final class NotchWindow {
-    private let panel: NotchPanel
+    private var panel: NotchPanel
     private let stage: IslandStage
     private let maxSideWidth: CGFloat
     private var follower: ScreenFollower?
@@ -61,6 +61,7 @@ public final class NotchWindow {
 
     public func show() {
         panel.orderFrontRegardless()
+        if !panel.isOnActiveSpace { recover(reason: "shown off this Space") }
         guard !shown else { return }
         shown = true
         relayout(NotchGeometry.measure(), reason: "shown")
@@ -91,6 +92,7 @@ public final class NotchWindow {
         panel.setFrame(stage.geometry.stageFrame(maxSideWidth: maxSideWidth), display: true)
         // A Space change can leave the panel behind even with canJoinAllSpaces; asking again is free.
         panel.orderFrontRegardless()
+        if !panel.isOnActiveSpace { recover(reason: reason) }
         // Switching apps fires this constantly. Only say something when the island really moved,
         // or was not where it should have been — that is the only line worth keeping in a log.
         let moved = reported != stage.geometry
@@ -101,5 +103,32 @@ public final class NotchWindow {
             + "\(Int(stage.geometry.screenFrame.width))×\(Int(stage.geometry.screenFrame.height)) "
             + "· style \(stage.geometry.style == .notch ? "notch" : "capsule") "
             + "· onActiveSpace \(panel.isOnActiveSpace) · visible \(panel.isVisible)")
+    }
+
+    /// The panel stopped following Spaces: it stays pinned to the one Space where it was last drawn.
+    ///
+    /// Seen in a daemon that had run for days — after a sleep or a display change the WindowServer
+    /// forgets the panel joins all Spaces, while AppKit still reports `canJoinAllSpaces`. From then on
+    /// the island only appears on that one desktop. Asking again with a changed behaviour usually
+    /// fixes it; if not, a fresh panel does, since it is registered with the WindowServer anew.
+    private func recover(reason: String) {
+        let behavior = panel.collectionBehavior
+        panel.collectionBehavior = []
+        panel.collectionBehavior = behavior
+        panel.orderFrontRegardless()
+        if panel.isOnActiveSpace {
+            diagnostics?("re-joined all Spaces (\(reason))")
+            return
+        }
+        let content = panel.contentView!
+        let frame = panel.frame
+        let old = panel
+        old.contentView = nil
+        old.orderOut(nil)
+        old.close()
+        panel = NotchPanel(content: content)
+        panel.setFrame(frame, display: true)
+        panel.orderFrontRegardless()
+        diagnostics?("rebuilt the panel (\(reason)) · onActiveSpace \(panel.isOnActiveSpace)")
     }
 }
