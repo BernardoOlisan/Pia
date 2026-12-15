@@ -29,7 +29,7 @@ you: /pia:new <what you want>
 - **Decisions have permanent IDs** (`D-017`) across the whole project. Change one later and PIA shows what depends on it.
 - **Decisions have weight** (🔴 high, 🟡 medium, 🟢 low) and an area, so you read what matters first.
 - **Decisions are memory.** New work reads past decisions to recommend the way you'd choose.
-- **Nothing stops the work:** automatic compaction for the lead and every teammate, logs to resume from, replaceable agents.
+- **Nothing stops the work:** automatic compaction for the lead and every teammate, logs to resume from, replaceable agents, and a way for any agent to report a broken task or environment (`scripts/problem.py`) that reaches you as a notification and a line in the band.
 - **The Mac keeps working with the lid closed** while agents work (PIA Awake), and sleeps again the moment nothing runs — with battery and heat guards, and your iPhone's hotspot if the Wi-Fi drops.
 - **The owl tells you when you're needed, in every mode:** a native notification with its own sound when a round is on your devices, something only you can decide comes up, everything is paused, an agent is really stuck, or Claude needs your permission.
 - **You see it without asking:** above the prompt, the owl and three lines — the work, round and mode; how far the round is (items done, the time left, *te toca*, *te necesito*, *en pausa*); and what is being done right now. A button opens the round's list beside the chat.

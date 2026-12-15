@@ -92,7 +92,9 @@ Some decisions are hard to undo and shape everything; others are local and cheap
 
 ## The work never stops
 
-If an agent runs out of context, the work must not stop. There must be handoffs and reviewers, plus logs and automatic compaction. A reviewer challenges the research until nothing important is missing. The human doesn't step into those loops.
+If an agent runs out of context, the work must not stop. There must be handoffs, logs and automatic compaction. The decisions that are hard to undo get one independent check of the facts they rest on, and the finished work is checked against what the human said "done" looks like. The human doesn't step into those loops.
+
+When an agent working alone finds the task or its environment broken — a credential refused, a file missing — it says so where the human will see it, and carries on with what it can.
 
 ## What the harness is for
 
