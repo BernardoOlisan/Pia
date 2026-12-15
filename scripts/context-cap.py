@@ -4,7 +4,7 @@
 Auto-compaction (`autoCompactWindow`) is one number for a whole session: the lead, its scouts and every
 agent they spawn. The lead and the scouts keep it (400k by default). Implementers and the helpers they
 spawn re-read their whole context on every turn and spend most of a work's tokens, so they get a smaller
-cap (200k by default): past it, this hook tells the agent to finish its step, leave its log ready, and
+cap (300k by default): past it, this hook tells the agent to finish its step, leave its log ready, and
 hand off. The lead (or the implementer, for a helper) starts a fresh one that resumes from the log.
 
 Which agent is it? Inside a subagent the hook input carries `agent_id`; its `.meta.json` beside the
@@ -13,7 +13,10 @@ subagent's transcript gives `agentType` (the name, for a teammate) and `parentAg
   - helper:      agentType `helper-…`, or any agent an implementer spawned (parentAgentId `aimplementer-…`)
 Everything else (the lead, scouts, scout reviewers, their helpers, any non-PIA session) is left alone.
 
-Caps come from `.pia/config.json` → `"cap": {"implementer": 200000, "helper": 200000}`.
+Caps come from `.pia/config.json` → `"cap": {"implementer": 300000, "helper": 300000}`.
+Why 300k and not 200k: at 200k, works 018–023 replaced 23 agents; each replacement re-reads the work's
+files from the start. Raised on 2026-12-15 so an agent hands off less often; compare with
+scripts/measure.py (cost per work, replaced agents) and move it back if the cost per work went up.
 The agent is told once at the cap and once more at 1.25× the cap; never more.
 Any failure exits 0 silently: a broken hook must never stop the work.
 """
@@ -23,7 +26,7 @@ import re
 import sys
 from pathlib import Path
 
-DEFAULT_CAPS = {"implementer": 200_000, "helper": 200_000}
+DEFAULT_CAPS = {"implementer": 300_000, "helper": 300_000}
 TAIL_BYTES = 512 * 1024
 
 MESSAGES = {

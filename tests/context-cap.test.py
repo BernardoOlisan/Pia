@@ -58,33 +58,33 @@ class World:
 
 def test_implementer_over_cap_is_told_once_then_again_at_125():
     w = World()
-    w.agent("aimplementer-020-1-1-abc", "implementer-020-1-1", 210_000)
+    w.agent("aimplementer-020-1-1-abc", "implementer-020-1-1", 310_000)
     text = w.run("aimplementer-020-1-1-abc", "implementer-020-1-1")
-    assert text and "210k" in text and "200k cap for implementers" in text and "CONTEXT FULL" in text, text
+    assert text and "310k" in text and "300k cap for implementers" in text and "CONTEXT FULL" in text, text
     assert w.run("aimplementer-020-1-1-abc", "implementer-020-1-1") is None
-    w.agent("aimplementer-020-1-1-abc", "implementer-020-1-1", 260_000)
+    w.agent("aimplementer-020-1-1-abc", "implementer-020-1-1", 380_000)
     second = w.run("aimplementer-020-1-1-abc", "implementer-020-1-1")
     assert second and second.startswith("Second notice."), second
-    w.agent("aimplementer-020-1-1-abc", "implementer-020-1-1", 400_000)
+    w.agent("aimplementer-020-1-1-abc", "implementer-020-1-1", 500_000)
     assert w.run("aimplementer-020-1-1-abc", "implementer-020-1-1") is None
 
 
 def test_under_cap_says_nothing():
     w = World()
-    w.agent("aimplementer-020-abc", "implementer-020", 199_000)
+    w.agent("aimplementer-020-abc", "implementer-020", 299_000)
     assert w.run("aimplementer-020-abc", "implementer-020") is None
 
 
 def test_helper_of_an_implementer():
     w = World()
-    w.agent("a48934dd8bedf320e", "general-purpose", 205_000, parent="aimplementer-018-6-1-74c847a64b958787")
+    w.agent("a48934dd8bedf320e", "general-purpose", 305_000, parent="aimplementer-018-6-1-74c847a64b958787")
     text = w.run("a48934dd8bedf320e", "general-purpose")
     assert text and "cap for helpers" in text, text
 
 
 def test_named_helper():
     w = World()
-    w.agent("ahelper-013-web-1", "helper-013-web", 205_000)
+    w.agent("ahelper-013-web-1", "helper-013-web", 305_000)
     assert "cap for helpers" in (w.run("ahelper-013-web-1", "helper-013-web") or "")
 
 
@@ -101,18 +101,18 @@ def test_scouts_their_helpers_and_the_lead_are_left_alone():
 
 def test_outside_a_pia_project_nothing_happens():
     w = World()
-    w.agent("aimplementer-020-abc", "implementer-020", 300_000)
+    w.agent("aimplementer-020-abc", "implementer-020", 400_000)
     elsewhere = w.tmp / "other"
     elsewhere.mkdir()
     assert w.run("aimplementer-020-abc", "implementer-020", cwd=elsewhere) is None
 
 
 def test_cap_from_config():
-    w = World({"compact": 400000, "cap": {"implementer": 300000}})
-    w.agent("aimplementer-020-abc", "implementer-020", 250_000)
+    w = World({"compact": 400000, "cap": {"implementer": 200000}})
+    w.agent("aimplementer-020-abc", "implementer-020", 190_000)
     assert w.run("aimplementer-020-abc", "implementer-020") is None
-    w.agent("aimplementer-020-abc", "implementer-020", 310_000)
-    assert "300k cap" in (w.run("aimplementer-020-abc", "implementer-020") or "")
+    w.agent("aimplementer-020-abc", "implementer-020", 210_000)
+    assert "200k cap" in (w.run("aimplementer-020-abc", "implementer-020") or "")
 
 
 def test_bad_input_never_fails():

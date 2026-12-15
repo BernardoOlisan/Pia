@@ -89,7 +89,7 @@ The first notification asks macOS for permission; allow it. PIA's notifications 
 | `/pia:change D-017 <answer>` | Change a decision and see its impact. |
 | `/pia:in-the-loop [work]` | Stop at the decision map and wait for you to review it. |
 | `/pia:out-of-the-loop [work]` | Don't stop at the map (default). Said mid-talk it means "ya, dale": the questions you haven't answered become decisions. `--default` on either changes the project default. |
-| `/pia:compact <tokens>` | Change the auto-compaction window, e.g. `400k`. Implementers and their helpers are stopped earlier, at 200k (`cap` in `.pia/config.json`). |
+| `/pia:compact <tokens>` | Change the auto-compaction window, e.g. `400k`. Implementers and their helpers hand off earlier, at 300k by default (`cap` in `.pia/config.json`). |
 
 ### The island
 

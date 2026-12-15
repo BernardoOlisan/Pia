@@ -1,4 +1,5 @@
 {
   "mode": "out-of-the-loop",
-  "compact": 400000
+  "compact": 400000,
+  "cap": {"implementer": 300000, "helper": 300000}
 }
