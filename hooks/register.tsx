@@ -11,6 +11,8 @@ import type { AwakeView, BandWork, Ledger, Mate } from '../types'
 // - The round's list in a pane beside the chat, opened from the band's button.
 // - A watchdog: an implementer or helper whose own session files show no activity for 20 minutes is
 //   reported to the lead, who checks before calling it stuck. Quiet while the work is paused.
+// - Problems an agent reported (problem.py: a refused credential, a missing file, a tool failing
+//   silently) as one line under the work, so they are seen without opening any file.
 // - `/pia:x` typed inside a message ("buenas noches /pia:out-of-the-loop") runs that command too — only
 //   when the human typed it, not when it sits in pasted text, a quote or an agent's report.
 
@@ -87,6 +89,7 @@ const WORDS = {
     others: 'los demás siguen: ', since: 'desde', stillFinishing: (n: number, t: number) => `${t - n} de ${t} agentes detenidos`,
     allStopped: 'todos detenidos', toResume: ' para seguir', step: 'paso', steps: 'pasos',
     empty: 'La ronda todavía no tiene lista.', stalls: (m: number) => `sin actividad ${fmt(m)}`,
+    problem: 'PROBLEMA', moreProblems: (n: number) => `y ${n} más`,
   },
   en: {
     round: 'round', working: 'working', idle: 'not moving', waiting: 'waiting',
@@ -100,6 +103,7 @@ const WORDS = {
     others: 'the rest goes on: ', since: 'since', stillFinishing: (n: number, t: number) => `${t - n} of ${t} agents stopped`,
     allStopped: 'everyone stopped', toResume: ' to resume', step: 'step', steps: 'steps',
     empty: 'This round has no list yet.', stalls: (m: number) => `no activity for ${fmt(m)}`,
+    problem: 'PROBLEM', moreProblems: (n: number) => `and ${n} more`,
   },
 }
 type Words = typeof WORDS.es
@@ -175,6 +179,7 @@ async function refresh($: Dollar) {
           id: w.id, dir: w.dir, kind: w.kind, title: w.title, phase: w.phase, round: w.round ?? 0,
           mode: w.mode, doing: w.now?.doing ?? '', agents: w.agents ?? [],
           paused: w.paused ?? '', ledger: (w.ledger ?? null) as Ledger | null, steps: w.steps ?? null,
+          problems: w.problems ?? [],
         })
       }
       await update($, works, () => mine)
@@ -475,6 +480,18 @@ export const register: Register = on => {
           )
         }
         if (w.doing) lines.push(<Text key="d" dimColor wrap="truncate-end">{`${t.now}${w.doing}`}</Text>)
+      }
+      // An agent reported its task or environment broken (problem.py): said in words, newest first.
+      const problem = w.problems?.[0]
+      if (problem && !w.paused) {
+        const more = (w.problems?.length ?? 1) - 1
+        lines.push(
+          <Text key="pr" wrap="truncate-end">
+            {pill(t.problem, 'yellow')}
+            <Text>{` ${problem.what}`}</Text>
+            <Text dimColor>{`${problem.count > 1 ? ` ×${problem.count}` : ''}${more ? ` · ${t.moreProblems(more)}` : ''}`}</Text>
+          </Text>,
+        )
       }
       return <Box key={w.id} flexDirection="column">{lines}</Box>
     })

@@ -82,7 +82,20 @@ def describe(d, kind):
         "talk": state.get("talk", ""),
         "ledger": ledger(d),
         "steps": steps(d),
+        "problems": problems(d),
     }
+
+
+def problems(d):
+    """The work's open problems (problem.py), newest first: [{n, what, count, since}]."""
+    try:
+        with open(os.path.join(d, "problems.json"), encoding="utf-8") as f:
+            items = json.load(f)
+    except (OSError, ValueError):
+        return []
+    open_ = [it for it in items if isinstance(it, dict) and it.get("open")]
+    open_.sort(key=lambda it: it.get("last", ""), reverse=True)
+    return [{"n": it.get("n"), "what": it.get("what", ""), "count": it.get("count", 1), "since": it.get("since", "")} for it in open_]
 
 
 def ledger(d):

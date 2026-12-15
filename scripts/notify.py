@@ -6,7 +6,8 @@
 
 Kinds: ready (decision map finished), done (a build or a round finished), installed (the round is on
 the devices, ready to test), question (an item waits on the human), paused (everyone stopped), stalled
-(an agent stopped moving), permission (Claude Code or the lead needs an answer). The mode only decides
+(an agent stopped moving), problem (an agent reports its task or environment broken: problem.py),
+permission (Claude Code or the lead needs an answer). The mode only decides
 whether PIA stops to ask; it never decides whether PIA tells the human.
 
 Notifications run in the background and never fail the caller.
@@ -32,6 +33,7 @@ TEXT = {
         "installed": "Ronda {round} lista para probar",
         "decision": "Necesito tu decisión",
         "paused": "Todo en pausa",
+        "problem": "Un agente reporta un problema",
     },
     "en": {
         "ready": "Your decision map is ready",
@@ -45,6 +47,7 @@ TEXT = {
         "installed": "Round {round} ready to test",
         "decision": "I need your decision",
         "paused": "Everything paused",
+        "problem": "An agent reports a problem",
     },
 }
 
@@ -84,7 +87,7 @@ def send(work, kind, title, body):
     if not s:
         return False
     # The app knows the kinds ready, done, stalled and permission (their sound); the rest map onto them.
-    kind = {"installed": "done", "question": "permission", "paused": "done"}.get(kind, kind)
+    kind = {"installed": "done", "question": "permission", "paused": "done", "problem": "stalled"}.get(kind, kind)
     binary = app()
     if not binary:
         subprocess.Popen(["bash", os.path.join(HERE, "pia-app.sh"), "build"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
@@ -142,7 +145,8 @@ def main(argv):
             t = TEXT[language()]
             r = (state(work) or {}).get("round", "")
             title = {"ready": t["ready"], "done": t["done_body"], "stalled": t["stalled"], "permission": t["permission"],
-                     "question": t["decision"], "installed": t["installed"].format(round=r), "paused": t["paused"]}.get(kind, "PIA")
+                     "question": t["decision"], "installed": t["installed"].format(round=r), "paused": t["paused"],
+                     "problem": t["problem"]}.get(kind, "PIA")
             send(work, kind, title, body)
         else:
             print(__doc__, file=sys.stderr)

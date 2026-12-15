@@ -17,6 +17,8 @@ export type BandWork = {
   ledger: Ledger | null
   /** The implementer's `## Steps` while the work is built: checked and total. */
   steps: { done: number; total: number } | null
+  /** Open problems agents reported with problem.py, newest first. */
+  problems?: { n: number; what: string; count: number; since: string }[]
 }
 
 /** One item of a round's list. */

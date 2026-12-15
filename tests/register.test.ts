@@ -119,6 +119,20 @@ test('an item waiting on the human comes first', async ($, on) => {
   await ui.unmount()
 })
 
+test('a problem an agent reported is shown in words, newest first', async ($, on) => {
+  const ui = await bandWith($ as never, on as never, {
+    ledger: LEDGER,
+    problems: [
+      { n: 2, what: 'Expo token refused by eas build', count: 3, since: '2026-10-17 15:10' },
+      { n: 1, what: 'api/.env.test missing', count: 1, since: '2026-10-17 14:00' },
+    ],
+  })
+  expect(await ui.find({ type: 'Text', text: /PROBLEMA/ })).toBeDefined()
+  expect(await ui.find({ type: 'Text', text: /Expo token refused/ })).toBeDefined()
+  expect(await ui.find({ type: 'Text', text: /×3 · y 1 más/ })).toBeDefined()
+  await ui.unmount()
+})
+
 test('a paused work says so and how to resume it', async ($, on) => {
   const ui = await bandWith($ as never, on as never, { paused: '2026-10-17 17:40', ledger: LEDGER })
   expect(await ui.find({ type: 'Text', text: /EN PAUSA desde 17:40/ })).toBeDefined()
