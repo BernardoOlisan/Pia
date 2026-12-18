@@ -92,7 +92,7 @@ Knowing how teammates are doing. The lead reads their logs (`## Now` and the las
 
 Replacement. When a teammate fails, stops early or sends `CONTEXT FULL`, the lead spawns the same role with the next attempt number. It resumes from the files, the `## Now` of `log.md`, and the log of the agent it replaces. If Claude Code says the human stopped that agent (by interrupting or restarting Claude Code), Claude Code requires asking the human in one line before replacing it.
 
-Context cap. Every turn re-reads the agent's whole context, so a long-lived agent costs more with every step. Implementers and their helpers hand off at 300k tokens (`cap` in `.pia/config.json`, `{"implementer": 300000, "helper": 300000}`); the lead and the scouts go on to the compaction window (*Compaction*). A hook tells the agent when it passes its cap: an implementer then finishes its step, updates `## Steps` and `## Now` in its log, logs `CONTEXT FULL: …` and sends the lead `CONTEXT FULL`; a helper ends with its report and the words `CONTEXT FULL`. The cap was 200k until December 2026 and was raised because replacements re-read everything from the start; `scripts/measure.py` shows whether that paid off.
+Context cap. Every turn re-reads the agent's whole context, so a long-lived agent costs more with every step. Implementers and their helpers hand off at 300k tokens (`cap` in `.pia/config.json`, `{"implementer": 300000, "helper": 300000}`); the lead and the scouts go on to the compaction window (*Compaction*). A hook tells the agent when it passes its cap: an implementer then finishes its step, updates `## Steps` and `## Now` in its log, logs `CONTEXT FULL: …` and sends the lead `CONTEXT FULL`; a helper ends with its report and the words `CONTEXT FULL`. `scripts/measure.py` shows what each role cost in a work.
 
 Shutdown. When a phase is finished, the lead asks its agents to shut down. The implementer shuts down at `IMPLEMENTATION DONE` or `FIXES DONE`; the next round gets a fresh one, which starts small.
 
@@ -238,6 +238,21 @@ When the human reverses or adds a constraint that governs the work ("don't commi
 
 The `📌 Binding` section of `DECISIONS.md` holds rules every work follows, in full text (a project's old `docs/RULES.md` was imported there). When a decision should hold for all future work, or the human keeps repeating the same instruction, an agent records a 🔴 decision proposing to make it Binding; once decided, its full text moves into that section.
 
+Write each one so an agent can apply it without asking:
+
+```
+### D-NNN · {the rule as a short title}  [{area}]
+{The rule in one to three sentences, in plain words.}
+*Why:* {what goes wrong without it.}
+*Enforced by:* {the test, lint or check that catches a violation, or "review" if nothing does.}
+```
+
+No capitals or "strict" for emphasis: the reason is what makes an agent take a rule seriously and apply it to cases the rule doesn't name.
+
+## AGENTS.md
+
+`AGENTS.md` holds only what an agent can't see by reading the code: the command that proves a change works and how to run the app, what is off-limits and why, environment traps, and the project's own words. Stack, folder tours and history don't go there: the code shows the first two, and history belongs in `DECISIONS.md` or `docs/`. A line that stops being true is fixed or deleted in the same change that made it false.
+
 ## Disposable works
 
 A disposable work (`/pia:disposable`) is PIA for small or short-lived projects: the log with `## Now`, the conversation, decisions only for real forks, keep-awake, notifications, and resuming from any session with `/pia:continue` — without a team, without `/pia:init`, and with nothing in the repository. It lives in `~/.pia/disposable/<project key>/<NNN-slug>/` (`scripts/works.py` finds it), so the project can be handed over with no trace of PIA.
@@ -287,4 +302,4 @@ Several works can run at once, each with its own lead session, folder and keep-a
 
 `/pia:init` sets auto-compaction (`autoCompactWindow` in `.claude/settings.json`, from `config.json`, default 400000 tokens). It is one window for the whole session: the lead, the scouts and every agent they spawn. Implementers and their helpers hand off at their cap before reaching it (*Team*). The lead can run `/compact` at any time.
 
-After a compaction, a hook reminds the agent where its work stands, only in PIA sessions (the lead of a work and its teammates); other sessions in the project compact normally. *All agents* 4 still applies. Teammate compaction works from Claude Code 2.1.270; on 2.1.260 an implementer grew past the window without compacting, so keep Claude Code up to date.
+After a compaction, a hook reminds the agent where its work stands, only in PIA sessions (the lead of a work and its teammates); other sessions in the project compact normally. *All agents* 4 still applies.

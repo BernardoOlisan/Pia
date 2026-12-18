@@ -59,7 +59,14 @@ Project instructions live in **`AGENTS.md`**, so any agent — not just Claude C
 
 **If both exist:** if `AGENTS.md` is a symlink to `CLAUDE.md` (the old PIA setup), delete the symlink and then move `CLAUDE.md` onto it. If both are real files, merge `CLAUDE.md` into `AGENTS.md`, keeping everything from both and dropping exact duplicates, then delete `CLAUDE.md`. Say in the report that you merged them.
 
-**If neither exists:** create a short `AGENTS.md` (under 50 lines): project name and one sentence, Stack, Commands, non-obvious Architecture and Conventions. Only what an agent can't infer from the code. Never invent commands.
+**If neither exists:** create a short `AGENTS.md` (under 40 lines) with only what an agent can't see by reading the code:
+- the project in one sentence;
+- **Commands**: the one that proves a change works (tests, typecheck, build) and how to run the app, copied from the manifests or scripts, never invented;
+- **Off-limits**: what must not be touched or run, each with its reason (production data, generated files, a shared branch);
+- **Traps**: environment surprises that cost time (a `.env` that points at production, a port, a required tool version);
+- **Words**: domain terms the code uses in its own sense.
+
+No stack list, folder tour or history: the code shows the first two, and history goes in `.pia/DECISIONS.md` or `docs/`. Leave a section out rather than fill it with guesses.
 
 Then, in `AGENTS.md`: remove only the lines or sections that point agents at the old workflow (the `docs/RULES.md` pointer and any `.claude/WORKFLOW.md`, `/research`, `/plan`, `/implement` pointers), keep everything else exactly as it is, and add (or refresh) this section at the end:
 
